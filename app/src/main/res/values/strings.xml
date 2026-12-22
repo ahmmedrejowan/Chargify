@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Chargify</string>
+    <string name="no_app_to_open">No app on this device can open this</string>
 </resources>

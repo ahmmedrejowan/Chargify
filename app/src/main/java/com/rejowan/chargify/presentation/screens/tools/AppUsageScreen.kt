@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
+import com.rejowan.chargify.presentation.components.startActivitySafely
 import com.rejowan.chargify.R
 import com.rejowan.chargify.data.model.AppUsageInfo
 import com.rejowan.chargify.presentation.viewmodel.AppUsageUiState
@@ -111,7 +112,7 @@ fun AppUsageScreen(
                         .fillMaxSize()
                         .padding(innerPadding),
                     onGrantPermission = {
-                        context.startActivity(viewModel.getUsageStatsSettingsIntent())
+                        context.startActivitySafely(viewModel.getUsageStatsSettingsIntent())
                     }
                 )
             }

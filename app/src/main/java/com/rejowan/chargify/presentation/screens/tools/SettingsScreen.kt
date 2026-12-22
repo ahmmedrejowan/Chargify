@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.rejowan.chargify.presentation.components.startActivitySafely
 import com.rejowan.chargify.BuildConfig
 import com.rejowan.chargify.data.preferences.ThemeMode
 import com.rejowan.chargify.presentation.viewmodel.SettingsViewModel
@@ -211,7 +212,7 @@ fun SettingsScreen(
                                 data = "mailto:kmrejowan@gmail.com".toUri()
                                 putExtra(android.content.Intent.EXTRA_SUBJECT, "Chargify Feedback")
                             }
-                            context.startActivity(intent)
+                            context.startActivitySafely(intent)
                         }
                     )
 
@@ -225,7 +226,7 @@ fun SettingsScreen(
                                 android.content.Intent.ACTION_VIEW,
                                 "https://github.com/ahmmedrejowan/Chargify".toUri()
                             )
-                            context.startActivity(intent)
+                            context.startActivitySafely(intent)
                         }
                     )
                 }
@@ -744,7 +745,7 @@ private fun LicenseItem(
                     android.content.Intent.ACTION_VIEW,
                     url.toUri()
                 )
-                context.startActivity(intent)
+                context.startActivitySafely(intent)
             },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -827,7 +828,7 @@ private fun CreatorContent() {
                             android.content.Intent.ACTION_VIEW,
                             "https://rejowan.com".toUri()
                         )
-                        context.startActivity(intent)
+                        context.startActivitySafely(intent)
                     }
                 )
 
@@ -841,7 +842,7 @@ private fun CreatorContent() {
                         val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
                             data = "mailto:kmrejowan@gmail.com".toUri()
                         }
-                        context.startActivity(intent)
+                        context.startActivitySafely(intent)
                     }
                 )
 
@@ -856,7 +857,7 @@ private fun CreatorContent() {
                             android.content.Intent.ACTION_VIEW,
                             "https://github.com/ahmmedrejowan".toUri()
                         )
-                        context.startActivity(intent)
+                        context.startActivitySafely(intent)
                     }
                 )
 
@@ -871,7 +872,7 @@ private fun CreatorContent() {
                             android.content.Intent.ACTION_VIEW,
                             "https://linkedin.com/in/ahmmedrejowan".toUri()
                         )
-                        context.startActivity(intent)
+                        context.startActivitySafely(intent)
                     }
                 )
             }
@@ -1011,7 +1012,7 @@ You should have received a copy of the GNU General Public License along with thi
                     android.content.Intent.ACTION_VIEW,
                     "https://www.gnu.org/licenses/gpl-3.0.en.html".toUri()
                 )
-                context.startActivity(intent)
+                context.startActivitySafely(intent)
             },
             modifier = Modifier.fillMaxWidth()
         ) {
