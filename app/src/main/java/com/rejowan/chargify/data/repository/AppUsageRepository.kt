@@ -158,6 +158,15 @@ class AppUsageRepository(private val context: Context) {
             }
     }
 
+    private fun unnamedApp(packageName: String, totalTime: Long, lastUsed: Long) = AppUsageInfo(
+        packageName = packageName,
+        appName = packageName,
+        appIcon = null,
+        usageTimeMs = totalTime,
+        lastUsedTime = lastUsed,
+        foregroundTimeMs = totalTime
+    )
+
     private fun createAppUsageInfo(stats: UsageStats): AppUsageInfo? {
         return try {
             val appInfo = packageManager.getApplicationInfo(stats.packageName, 0)
@@ -173,8 +182,7 @@ class AppUsageRepository(private val context: Context) {
                 foregroundTimeMs = stats.totalTimeInForeground
             )
         } catch (e: PackageManager.NameNotFoundException) {
-            Timber.tag("AppUsage").d("Package not found: ${stats.packageName}")
-            null
+            unnamedApp(stats.packageName, stats.totalTimeInForeground, stats.lastTimeUsed)
         }
     }
 
@@ -197,7 +205,7 @@ class AppUsageRepository(private val context: Context) {
                 foregroundTimeMs = totalTime
             )
         } catch (e: PackageManager.NameNotFoundException) {
-            null
+            unnamedApp(packageName, totalTime, lastUsed)
         }
     }
 
