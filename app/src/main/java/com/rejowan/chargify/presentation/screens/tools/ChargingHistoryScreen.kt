@@ -1,5 +1,6 @@
 package com.rejowan.chargify.presentation.screens.tools
 
+import com.rejowan.chargify.domain.util.BatteryReadings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -245,7 +246,7 @@ private fun SessionCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
-                    if (session.averageCurrentMa > 0) {
+                    if (BatteryReadings.isPlausibleCurrent(session.averageCurrentMa)) {
                         Text(
                             text = "Avg: ${session.averageCurrentMa.toInt()} mA",
                             style = MaterialTheme.typography.labelSmall,

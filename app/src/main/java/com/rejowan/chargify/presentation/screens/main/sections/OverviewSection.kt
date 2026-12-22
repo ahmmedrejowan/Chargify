@@ -302,7 +302,7 @@ fun OverviewSection(
         ) {
             MetricIconCard(
                 label = "Current",
-                value = "${batteryState.currentUsageMa}",
+                value = batteryState.currentUsageMa?.toString() ?: "N/A",
                 unit = "mA",
                 iconRes = R.drawable.ic_usage,
                 accentColor = MaterialTheme.colorScheme.primary,

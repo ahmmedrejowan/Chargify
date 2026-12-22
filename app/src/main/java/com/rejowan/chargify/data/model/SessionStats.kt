@@ -10,5 +10,5 @@ data class SessionStats(
 ) {
     val levelChange: Int get() = currentLevel - startLevel
     val durationMillis: Long get() = System.currentTimeMillis() - startTimeMillis
-    val averageCurrentMa: Float get() = if (sampleCount > 0) totalCurrentMa / sampleCount else 0f
+    val averageCurrentMa: Float? get() = if (sampleCount > 0) totalCurrentMa / sampleCount else null
 }

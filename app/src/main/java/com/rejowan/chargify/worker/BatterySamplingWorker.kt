@@ -1,5 +1,6 @@
 package com.rejowan.chargify.worker
 
+import com.rejowan.chargify.domain.util.BatteryReadings
 import com.rejowan.chargify.data.repository.ChargingSessionRecorder
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -30,11 +31,7 @@ class BatterySamplingWorker(
         val batteryManager = applicationContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         // Get current usage
         val rawCurrent = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        val currentMa = if (kotlin.math.abs(rawCurrent / 1000) < 1) {
-            rawCurrent.toFloat()
-        } else {
-            rawCurrent / 1000f
-        }
+        val currentMa = BatteryReadings.milliamps(rawCurrent)
 
         // Get temperature
         val intent = applicationContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

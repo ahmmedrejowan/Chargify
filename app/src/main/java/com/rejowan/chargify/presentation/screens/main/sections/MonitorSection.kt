@@ -53,7 +53,7 @@ fun MonitorSection(
             modifier = Modifier.padding(horizontal = 16.dp),
             title = "Energy Flow",
             leadingIcon = R.drawable.ic_usage,
-            value = "${batteryState.currentUsageMa.toInt()}",
+            value = batteryState.currentUsageMa?.toInt()?.toString() ?: "N/A",
             unit = "mA",
             chart = {
                 LineChartView(
@@ -172,7 +172,7 @@ fun MonitorSection(
         ) {
             // Charging Speed gauge
             ChargingSpeedCard(
-                currentMa = abs(batteryState.currentUsageMa),
+                currentMa = batteryState.currentUsageMa?.let { abs(it) },
                 speedLabel = chargeSpeedText,
                 isCharging = batteryState.isCharging,
                 modifier = Modifier.weight(1f)
@@ -191,12 +191,15 @@ fun MonitorSection(
 
 @Composable
 private fun ChargingSpeedCard(
-    currentMa: Float,
+    currentMa: Float?,
     speedLabel: String,
     isCharging: Boolean,
     modifier: Modifier = Modifier
 ) {
     val maxCurrent = 5000f
+    val reading = currentMa
+    @Suppress("NAME_SHADOWING")
+    val currentMa = reading ?: 0f
     val progress = (currentMa / maxCurrent).coerceIn(0f, 1f)
     val speedColor = when {
         currentMa >= 3000 -> Color(0xFF4DD86C)
@@ -258,7 +261,7 @@ private fun ChargingSpeedCard(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = "${currentMa.toInt()} / ${maxCurrent.toInt()} mA",
+                text = if (reading == null) "Not available" else "${reading.toInt()} / ${maxCurrent.toInt()} mA",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -326,7 +329,10 @@ private fun SessionStatsCard(
             Spacer(modifier = Modifier.height(4.dp))
             SessionStatRow("Level", levelText)
             Spacer(modifier = Modifier.height(4.dp))
-            SessionStatRow("Avg Current", "${sessionStats.averageCurrentMa.toInt()} mA")
+            SessionStatRow(
+                "Avg Current",
+                sessionStats.averageCurrentMa?.let { "${it.toInt()} mA" } ?: "N/A"
+            )
         }
     }
 }

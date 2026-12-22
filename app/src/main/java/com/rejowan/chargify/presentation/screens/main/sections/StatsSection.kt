@@ -572,7 +572,7 @@ private fun SessionSummaryCard(
                 Spacer(modifier = Modifier.height(6.dp))
                 SummaryRow(
                     "Avg Current",
-                    "${abs(sessionStats.averageCurrentMa).toInt()} mA"
+                    sessionStats.averageCurrentMa?.let { "${abs(it).toInt()} mA" } ?: "N/A"
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 SummaryRow("Avg Power", avgPower)

@@ -49,6 +49,19 @@ class ChargingSessionRecorderTest {
     }
 
     @Test
+    fun `a sample without a current is left out of the average current`() {
+        recorder.resume(true, 20, "AC")
+        recorder.addSample(1000f, 30f)
+        recorder.addSample(null, 34f)
+        minutes(30)
+
+        val session = recorder.onPowerState(false, 60, 30f, "Battery")!!
+
+        assertEquals(1000f, session.averageCurrentMa, 0.01f)
+        assertEquals(32f, session.averageTempCelsius, 0.01f)
+    }
+
+    @Test
     fun `opening the app during a session keeps its start`() {
         recorder.resume(true, 20, "AC")
         val start = time

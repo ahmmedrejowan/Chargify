@@ -2,6 +2,7 @@ package com.rejowan.chargify.data.repository
 
 import android.content.SharedPreferences
 import com.rejowan.chargify.data.local.ChargingSession
+import kotlin.math.abs
 
 /**
  * The one place that turns plugging and unplugging into sessions. The power receiver and
@@ -27,6 +28,7 @@ class ChargingSessionRecorder(
 
         val startLevel = prefs.getInt(KEY_START_LEVEL, -1)
         val samples = prefs.getInt(KEY_SAMPLE_COUNT, 0)
+        val currents = prefs.getInt(KEY_CURRENT_COUNT, 0)
         val time = now()
         val finished = if (startTime > 0 && startLevel >= 0 &&
             time - startTime > 60_000 && level != startLevel
@@ -39,7 +41,7 @@ class ChargingSessionRecorder(
                 isCharging = !isCharging,
                 powerSource = prefs.getString(KEY_POWER_SOURCE, null) ?: "Battery",
                 averageCurrentMa =
-                    if (samples > 0) prefs.getFloat(KEY_CURRENT_TOTAL, 0f) / samples else 0f,
+                    if (currents > 0) prefs.getFloat(KEY_CURRENT_TOTAL, 0f) / currents else 0f,
                 averageTempCelsius =
                     if (samples > 0) prefs.getFloat(KEY_TEMP_TOTAL, 0f) / samples else temperature
             )
@@ -74,13 +76,18 @@ class ChargingSessionRecorder(
             .putFloat(KEY_CURRENT_TOTAL, 0f)
             .putFloat(KEY_TEMP_TOTAL, 0f)
             .putInt(KEY_SAMPLE_COUNT, 0)
+            .putInt(KEY_CURRENT_COUNT, 0)
             .apply()
     }
 
     @Synchronized
-    fun addSample(currentMa: Float, temperature: Float) {
-        prefs.edit()
-            .putFloat(KEY_CURRENT_TOTAL, prefs.getFloat(KEY_CURRENT_TOTAL, 0f) + kotlin.math.abs(currentMa))
+    fun addSample(currentMa: Float?, temperature: Float) {
+        val edit = prefs.edit()
+        if (currentMa != null) {
+            edit.putFloat(KEY_CURRENT_TOTAL, prefs.getFloat(KEY_CURRENT_TOTAL, 0f) + abs(currentMa))
+                .putInt(KEY_CURRENT_COUNT, prefs.getInt(KEY_CURRENT_COUNT, 0) + 1)
+        }
+        edit
             .putFloat(KEY_TEMP_TOTAL, prefs.getFloat(KEY_TEMP_TOTAL, 0f) + temperature)
             .putInt(KEY_SAMPLE_COUNT, prefs.getInt(KEY_SAMPLE_COUNT, 0) + 1)
             .apply()
@@ -97,5 +104,6 @@ class ChargingSessionRecorder(
         private const val KEY_CURRENT_TOTAL = "current_samples"
         private const val KEY_TEMP_TOTAL = "temp_samples"
         private const val KEY_SAMPLE_COUNT = "sample_count"
+        private const val KEY_CURRENT_COUNT = "current_count"
     }
 }

@@ -158,22 +158,11 @@ class BatteryRepositoryImpl(
         val rawValue = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
         Timber.d("Raw current value: $rawValue")
 
-        val usage = if (abs(rawValue / 1000) < 1.0) {
-            rawValue * 1.0f
-        } else {
-            rawValue / 1000.0f
-        }
-
-        val formattedUsage = usage.toBigDecimal().setScale(2, RoundingMode.HALF_UP).toFloat()
+        val formattedUsage = BatteryReadings.milliamps(rawValue)?.toTwoPlaces()
 
         // Get average current
         val rawAvg = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
-        val avgUsage = if (abs(rawAvg / 1000) < 1.0) {
-            rawAvg * 1.0f
-        } else {
-            rawAvg / 1000.0f
-        }
-        val formattedAvgUsage = avgUsage.toBigDecimal().setScale(2, RoundingMode.HALF_UP).toFloat()
+        val formattedAvgUsage = BatteryReadings.milliamps(rawAvg)?.toTwoPlaces()
 
         // Get charge counter (remaining capacity in µAh, convert to mAh)
         val chargeCounterUah = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
@@ -206,28 +195,31 @@ class BatteryRepositoryImpl(
             energyCounterWh = energyCounterWh,
             cycleCount = cycleCount
         )
-        addToHistory(_currentUsageHistory, formattedUsage)
+        // A device without a reading adds nothing to the charts or the averages.
+        val usage = formattedUsage ?: return
+        addToHistory(_currentUsageHistory, usage)
 
         // Calculate power in watts: V * mA / 1000
         val state = _batteryState.value
-        val powerWatts = (state.voltage * abs(formattedUsage)) / 1000f
-        val formattedPower = powerWatts.toBigDecimal().setScale(2, RoundingMode.HALF_UP).toFloat()
-        addToHistory(_powerHistory, formattedPower)
+        val powerWatts = (state.voltage * abs(usage)) / 1000f
+        addToHistory(_powerHistory, powerWatts.toTwoPlaces())
 
         // Update session stats with current sample
         val session = _sessionStats.value
         _sessionStats.value = session.copy(
             sampleCount = session.sampleCount + 1,
-            totalCurrentMa = session.totalCurrentMa + abs(formattedUsage)
+            totalCurrentMa = session.totalCurrentMa + abs(usage)
         )
 
         // Collect samples for time estimation
-        currentUsageSamples.add(formattedUsage)
+        currentUsageSamples.add(usage)
         if (currentUsageSamples.size >= 5) {
             calculateTimeEstimates()
             currentUsageSamples.clear()
         }
     }
+
+    private fun Float.toTwoPlaces() = toBigDecimal().setScale(2, RoundingMode.HALF_UP).toFloat()
 
     private fun pollBatteryIntent() {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

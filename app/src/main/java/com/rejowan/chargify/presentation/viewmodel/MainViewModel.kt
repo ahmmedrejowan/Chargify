@@ -58,7 +58,7 @@ class MainViewModel(
     val chargeSpeedText: StateFlow<String> = batteryState
         .map { state ->
             if (!state.isCharging) "" else {
-                val absCurrent = abs(state.currentUsageMa)
+                val absCurrent = abs(state.currentUsageMa ?: 0f)
                 when {
                     absCurrent >= 3000 -> "Rapid Charging"
                     absCurrent >= 1500 -> "Fast Charging"
