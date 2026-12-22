@@ -1,4 +1,5 @@
 [versions]
+mockk = "1.14.11"
 agp = "8.13.2"
 koinAndroidxCompose = "4.1.1"
 kotlin = "2.3.10"
@@ -20,6 +21,7 @@ workmanager = "2.11.1"
 accompanist = "0.37.3"
 
 [libraries]
+mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-ui-text-google-fonts = { module = "androidx.compose.ui:ui-text-google-fonts", version.ref = "uiTextGoogleFonts" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

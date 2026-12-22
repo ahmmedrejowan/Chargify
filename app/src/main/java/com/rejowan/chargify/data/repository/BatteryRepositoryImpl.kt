@@ -1,5 +1,6 @@
 package com.rejowan.chargify.data.repository
 
+import com.rejowan.chargify.domain.util.BatteryReadings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -23,7 +24,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.math.RoundingMode
-import java.text.DecimalFormat
 import kotlin.math.abs
 
 class BatteryRepositoryImpl(
@@ -80,16 +80,14 @@ class BatteryRepositoryImpl(
 
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        val chargeLevel = if (scale > 0) {
-            (DecimalFormat("#.##").format(level / scale.toFloat() * 100)).toInt()
-        } else 0
+        val chargeLevel = BatteryReadings.chargePercent(level, scale) ?: 0
 
         val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)
         val tempCelsius = temp / 10.0f
         val tempFahrenheit = (tempCelsius * 9 / 5) + 32
 
         val voltageRaw = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
-        val voltage = DecimalFormat("#.##").format(voltageRaw / 1000.0f).toFloat()
+        val voltage = BatteryReadings.volts(voltageRaw)
 
         val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
         val powerSource = PowerSource.fromPluggedValue(plugged)
@@ -283,13 +281,12 @@ class BatteryRepositoryImpl(
         val tempFahrenheit = (tempCelsius * 9 / 5) + 32
 
         val voltageRaw = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
-        val voltage = DecimalFormat("#.##").format(voltageRaw / 1000.0f).toFloat()
+        val voltage = BatteryReadings.volts(voltageRaw)
 
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        val chargeLevel = if (scale > 0) {
-            (DecimalFormat("#.##").format(level / scale.toFloat() * 100)).toInt()
-        } else _batteryState.value.chargeLevel
+        val chargeLevel = BatteryReadings.chargePercent(level, scale)
+            ?: _batteryState.value.chargeLevel
 
         _batteryState.value = _batteryState.value.copy(
             temperatureCelsius = tempCelsius,
