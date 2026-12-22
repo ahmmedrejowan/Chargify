@@ -112,7 +112,6 @@ class BatteryRepositoryImpl(
                 currentLevel = chargeLevel
             )
         } else {
-            // First time initialization
             _sessionStats.value = _sessionStats.value.copy(
                 isCharging = isCharging,
                 currentLevel = chargeLevel

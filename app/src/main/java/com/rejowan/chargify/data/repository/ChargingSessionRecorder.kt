@@ -61,7 +61,8 @@ class ChargingSessionRecorder(
         val startLevel = prefs.getInt(KEY_START_LEVEL, -1)
         val fits = prefs.getLong(KEY_START_TIME, 0L) > 0 &&
             prefs.getBoolean(KEY_IS_CHARGING, false) == isCharging &&
-            if (isCharging) level >= startLevel else level <= startLevel
+            // A weak charger can lose a little while plugged in, and a reading can bounce.
+            if (isCharging) level >= startLevel - LEVEL_SLACK else level <= startLevel + LEVEL_SLACK
         if (!fits) startOver(isCharging, level, powerSource)
     }
 
@@ -97,6 +98,7 @@ class ChargingSessionRecorder(
 
     companion object {
         const val PREFS_NAME = "charging_session_prefs"
+        private const val LEVEL_SLACK = 5
         private const val KEY_START_TIME = "session_start_time"
         private const val KEY_START_LEVEL = "session_start_level"
         private const val KEY_IS_CHARGING = "session_is_charging"

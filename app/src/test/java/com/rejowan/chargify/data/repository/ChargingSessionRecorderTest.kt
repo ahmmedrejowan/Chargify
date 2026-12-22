@@ -74,6 +74,18 @@ class ChargingSessionRecorderTest {
     }
 
     @Test
+    fun `a small dip while plugged in does not lose the session`() {
+        recorder.resume(true, 40, "USB")
+        val start = time
+        minutes(30)
+
+        recorder.resume(true, 37, "USB")
+        minutes(10)
+
+        assertEquals(start, recorder.onPowerState(false, 36, 30f, "Battery")!!.startTime)
+    }
+
+    @Test
     fun `a session that changes nobody saw have overtaken is dropped`() {
         recorder.resume(true, 80, "AC")
         minutes(600)
