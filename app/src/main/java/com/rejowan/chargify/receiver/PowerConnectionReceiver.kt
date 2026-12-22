@@ -8,9 +8,8 @@ import android.os.BatteryManager
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.rejowan.chargify.data.local.ChargingSession
 import com.rejowan.chargify.data.preferences.AlarmPreferences
-import com.rejowan.chargify.data.repository.ChargingHistoryRepository
+import com.rejowan.chargify.data.repository.ChargingSessionRecorder
 import com.rejowan.chargify.notification.BatteryAlarmNotification
 import com.rejowan.chargify.worker.BatterySamplingWorker
 import kotlinx.coroutines.CoroutineScope
@@ -23,18 +22,7 @@ import java.util.concurrent.TimeUnit
 
 class PowerConnectionReceiver : BroadcastReceiver(), KoinComponent {
 
-    private val chargingHistoryRepository: ChargingHistoryRepository by inject()
-
-    companion object {
-        private const val PREFS_NAME = "charging_session_prefs"
-        private const val KEY_SESSION_START_TIME = "session_start_time"
-        private const val KEY_SESSION_START_LEVEL = "session_start_level"
-        private const val KEY_SESSION_IS_CHARGING = "session_is_charging"
-        private const val KEY_SESSION_POWER_SOURCE = "session_power_source"
-        private const val KEY_CURRENT_SAMPLES = "current_samples"
-        private const val KEY_TEMP_SAMPLES = "temp_samples"
-        private const val KEY_SAMPLE_COUNT = "sample_count"
-    }
+    private val sessionRecorder: ChargingSessionRecorder by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -61,77 +49,23 @@ class PowerConnectionReceiver : BroadcastReceiver(), KoinComponent {
     private fun handlePowerStateChange(context: Context, isNowCharging: Boolean) {
         Timber.tag("ChargeHistory").d("handlePowerStateChange: isNowCharging=$isNowCharging")
 
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val batteryStatus = getBatteryStatus(context)
-        Timber.tag("ChargeHistory").d("Current battery: level=${batteryStatus.level}%, temp=${batteryStatus.temperature}, source=${batteryStatus.powerSource}")
-
-        val previousStartTime = prefs.getLong(KEY_SESSION_START_TIME, 0L)
-        val previousStartLevel = prefs.getInt(KEY_SESSION_START_LEVEL, -1)
-        val previousWasCharging = prefs.getBoolean(KEY_SESSION_IS_CHARGING, false)
-        val previousPowerSource = prefs.getString(KEY_SESSION_POWER_SOURCE, "Battery") ?: "Battery"
-        Timber.tag("ChargeHistory").d("Previous session: startTime=$previousStartTime, startLevel=$previousStartLevel, wasCharging=$previousWasCharging")
-
-        // Get accumulated samples
-        val currentTotal = prefs.getFloat(KEY_CURRENT_SAMPLES, 0f)
-        val tempTotal = prefs.getFloat(KEY_TEMP_SAMPLES, 0f)
-        val sampleCount = prefs.getInt(KEY_SAMPLE_COUNT, 0)
-        Timber.tag("ChargeHistory").d("Accumulated samples: count=$sampleCount, currentTotal=$currentTotal, tempTotal=$tempTotal")
-
-        val currentLevel = batteryStatus.level
-        val currentTime = System.currentTimeMillis()
-
-        // Save previous session if valid (> 1 minute and level changed)
-        if (previousStartTime > 0 && previousStartLevel >= 0) {
-            val duration = currentTime - previousStartTime
-            val levelChange = currentLevel - previousStartLevel
-            Timber.tag("ChargeHistory").d("Session check: duration=${duration}ms, levelChange=$levelChange")
-
-            if (duration > 60_000 && levelChange != 0) {
-                val avgCurrent = if (sampleCount > 0) currentTotal / sampleCount else 0f
-                val avgTemp = if (sampleCount > 0) tempTotal / sampleCount else batteryStatus.temperature
-
-                val session = ChargingSession(
-                    startTime = previousStartTime,
-                    endTime = currentTime,
-                    startLevel = previousStartLevel,
-                    endLevel = currentLevel,
-                    isCharging = previousWasCharging,
-                    powerSource = previousPowerSource,
-                    averageCurrentMa = avgCurrent,
-                    averageTempCelsius = avgTemp
-                )
-
-                Timber.tag("ChargeHistory").d("SAVING SESSION: $previousStartLevel% -> $currentLevel%, duration=${duration/1000}s")
-                val pendingResult = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        chargingHistoryRepository.addSession(session)
-                        Timber.tag("ChargeHistory").d("SESSION SAVED SUCCESSFULLY!")
-                    } catch (e: Exception) {
-                        Timber.tag("ChargeHistory").e(e, "FAILED TO SAVE SESSION!")
-                    } finally {
-                        pendingResult.finish()
-                    }
+        val battery = getBatteryStatus(context)
+        val currentLevel = battery.level
+        val finished = sessionRecorder.onPowerState(
+            isNowCharging, currentLevel, battery.temperature, battery.powerSource
+        )
+        if (finished != null) {
+            val pendingResult = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    sessionRecorder.save(finished)
+                } catch (e: Exception) {
+                    Timber.tag("ChargeHistory").e(e, "Failed to save a session")
+                } finally {
+                    pendingResult.finish()
                 }
-            } else {
-                Timber.tag("ChargeHistory").d("Session NOT saved: duration=${duration}ms (need >60000), levelChange=$levelChange (need !=0)")
             }
-        } else {
-            Timber.tag("ChargeHistory").d("No previous session to save (first run or no startTime)")
         }
-
-        // Clear samples and start new session
-        prefs.edit()
-            .putLong(KEY_SESSION_START_TIME, currentTime)
-            .putInt(KEY_SESSION_START_LEVEL, currentLevel)
-            .putBoolean(KEY_SESSION_IS_CHARGING, isNowCharging)
-            .putString(KEY_SESSION_POWER_SOURCE, batteryStatus.powerSource)
-            .putFloat(KEY_CURRENT_SAMPLES, 0f)
-            .putFloat(KEY_TEMP_SAMPLES, 0f)
-            .putInt(KEY_SAMPLE_COUNT, 0)
-            .apply()
-
-        Timber.tag("ChargeHistory").d("Started NEW ${if (isNowCharging) "charging" else "discharge"} session at $currentLevel%")
 
         // Check battery alarms
         checkBatteryAlarms(context, currentLevel, isNowCharging)
@@ -141,25 +75,12 @@ class PowerConnectionReceiver : BroadcastReceiver(), KoinComponent {
         Timber.d("Boot completed - checking charging state")
 
         val batteryStatus = getBatteryStatus(context)
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-        // Check if currently charging
+        // Check if currently plugged in
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                status == BatteryManager.BATTERY_STATUS_FULL
+        val isCharging = (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
 
-        // Initialize new session after boot
-        val currentTime = System.currentTimeMillis()
-        prefs.edit()
-            .putLong(KEY_SESSION_START_TIME, currentTime)
-            .putInt(KEY_SESSION_START_LEVEL, batteryStatus.level)
-            .putBoolean(KEY_SESSION_IS_CHARGING, isCharging)
-            .putString(KEY_SESSION_POWER_SOURCE, batteryStatus.powerSource)
-            .putFloat(KEY_CURRENT_SAMPLES, 0f)
-            .putFloat(KEY_TEMP_SAMPLES, 0f)
-            .putInt(KEY_SAMPLE_COUNT, 0)
-            .apply()
+        sessionRecorder.startOver(isCharging, batteryStatus.level, batteryStatus.powerSource)
 
         // Start worker if charging
         if (isCharging) {

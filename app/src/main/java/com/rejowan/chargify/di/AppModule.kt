@@ -1,5 +1,7 @@
 package com.rejowan.chargify.di
 
+import com.rejowan.chargify.data.repository.ChargingSessionRecorder
+import android.content.Context
 import androidx.room.Room
 import com.rejowan.chargify.data.local.ChargifyDatabase
 import com.rejowan.chargify.data.preferences.AlarmPreferences
@@ -36,6 +38,15 @@ val appModule = module {
 
     // Repositories
     single { ChargingHistoryRepository(get()) }
+    single {
+        ChargingSessionRecorder(
+            androidContext().getSharedPreferences(
+                ChargingSessionRecorder.PREFS_NAME,
+                Context.MODE_PRIVATE
+            ),
+            get()
+        )
+    }
     single<BatteryRepository> { BatteryRepositoryImpl(androidContext(), get()) }
     single { AppUsageRepository(androidContext()) }
 

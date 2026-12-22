@@ -20,7 +20,7 @@ class ChargingHistoryRepository(
 
     suspend fun addSession(session: ChargingSession) {
         Timber.tag("ChargeHistory").d("addSession: ${session.startLevel}% -> ${session.endLevel}%, isCharging=${session.isCharging}")
-        dao.insert(session)
+        dao.insertOnce(session)
         Timber.tag("ChargeHistory").d("Session inserted into database!")
     }
 

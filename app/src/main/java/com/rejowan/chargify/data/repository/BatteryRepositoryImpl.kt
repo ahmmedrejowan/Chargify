@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import com.rejowan.chargify.data.local.ChargingSession
 import com.rejowan.chargify.data.model.BatteryState
 import com.rejowan.chargify.data.model.ChargingStatus
 import com.rejowan.chargify.data.model.PowerSource
@@ -28,7 +27,7 @@ import kotlin.math.abs
 
 class BatteryRepositoryImpl(
     private val context: Context,
-    private val chargingHistoryRepository: ChargingHistoryRepository
+    private val sessionRecorder: ChargingSessionRecorder
 ) : BatteryRepository {
 
     private val batteryManager =
@@ -62,12 +61,7 @@ class BatteryRepositoryImpl(
     private var batteryCapacityMah: Int? = null
     private var lastChargingState: Boolean? = null
 
-    // Session tracking for history
-    private var sessionStartTime: Long = 0L
-    private var sessionStartLevel: Int = 0
-    private var sessionPowerSource: String = ""
-    private val sessionCurrentSamples = mutableListOf<Float>()
-    private val sessionTempSamples = mutableListOf<Float>()
+    private var lastPluggedState: Boolean? = null
 
     init {
         fetchBatteryCapacity()
@@ -108,54 +102,10 @@ class BatteryRepositoryImpl(
             batteryTechnology = technology
         )
 
-        // Detect charging state change -> save previous session and start new one
+        recordSession(plugged != 0, chargeLevel, tempCelsius, powerSource.displayName())
+
+        // A change of charging state starts the figures on screen again
         if (lastChargingState != null && lastChargingState != isCharging) {
-            Timber.tag("ChargeHistory").d("[IN-APP] Charging state changed: $lastChargingState -> $isCharging")
-
-            // Save the previous session if it was meaningful (at least 1 minute and level changed)
-            val sessionDuration = System.currentTimeMillis() - sessionStartTime
-            val levelDiff = chargeLevel - sessionStartLevel
-            Timber.tag("ChargeHistory").d("[IN-APP] Session check: duration=${sessionDuration}ms, levelDiff=$levelDiff, samples=${sessionCurrentSamples.size}")
-
-            if (sessionStartTime > 0 && sessionDuration > 60_000 && levelDiff != 0) {
-                val avgCurrent = if (sessionCurrentSamples.isNotEmpty()) {
-                    sessionCurrentSamples.map { abs(it) }.average().toFloat()
-                } else 0f
-                val avgTemp = if (sessionTempSamples.isNotEmpty()) {
-                    sessionTempSamples.average().toFloat()
-                } else 0f
-
-                Timber.tag("ChargeHistory").d("[IN-APP] SAVING SESSION: $sessionStartLevel% -> $chargeLevel%")
-                scope.launch {
-                    try {
-                        chargingHistoryRepository.addSession(
-                            ChargingSession(
-                                startTime = sessionStartTime,
-                                endTime = System.currentTimeMillis(),
-                                startLevel = sessionStartLevel,
-                                endLevel = chargeLevel,
-                                isCharging = lastChargingState ?: false,
-                                powerSource = sessionPowerSource,
-                                averageCurrentMa = avgCurrent,
-                                averageTempCelsius = avgTemp
-                            )
-                        )
-                        Timber.tag("ChargeHistory").d("[IN-APP] SESSION SAVED SUCCESSFULLY!")
-                    } catch (e: Exception) {
-                        Timber.tag("ChargeHistory").e(e, "[IN-APP] FAILED TO SAVE SESSION!")
-                    }
-                }
-            } else {
-                Timber.tag("ChargeHistory").d("[IN-APP] Session NOT saved: duration=${sessionDuration}ms, levelDiff=$levelDiff")
-            }
-
-            // Start new session
-            sessionStartTime = System.currentTimeMillis()
-            sessionStartLevel = chargeLevel
-            sessionPowerSource = powerSource.displayName()
-            sessionCurrentSamples.clear()
-            sessionTempSamples.clear()
-
             _sessionStats.value = SessionStats(
                 isCharging = isCharging,
                 startLevel = chargeLevel,
@@ -163,19 +113,29 @@ class BatteryRepositoryImpl(
             )
         } else {
             // First time initialization
-            if (lastChargingState == null) {
-                Timber.tag("ChargeHistory").d("[IN-APP] First initialization at $chargeLevel%")
-                sessionStartTime = System.currentTimeMillis()
-                sessionStartLevel = chargeLevel
-                sessionPowerSource = powerSource.displayName()
-            }
-
             _sessionStats.value = _sessionStats.value.copy(
                 isCharging = isCharging,
                 currentLevel = chargeLevel
             )
         }
         lastChargingState = isCharging
+    }
+
+    private fun recordSession(isPlugged: Boolean, level: Int, temperature: Float, source: String) {
+        if (lastPluggedState == null) {
+            sessionRecorder.resume(isPlugged, level, source)
+        } else {
+            sessionRecorder.onPowerState(isPlugged, level, temperature, source)?.let { session ->
+                scope.launch {
+                    try {
+                        sessionRecorder.save(session)
+                    } catch (e: Exception) {
+                        Timber.tag("ChargeHistory").e(e, "Failed to save a session")
+                    }
+                }
+            }
+        }
+        lastPluggedState = isPlugged
     }
 
     override fun startMonitoring() {
@@ -261,9 +221,6 @@ class BatteryRepositoryImpl(
             totalCurrentMa = session.totalCurrentMa + abs(formattedUsage)
         )
 
-        // Track for history logging
-        sessionCurrentSamples.add(formattedUsage)
-
         // Collect samples for time estimation
         currentUsageSamples.add(formattedUsage)
         if (currentUsageSamples.size >= 5) {
@@ -299,8 +256,7 @@ class BatteryRepositoryImpl(
         addToHistory(_voltageHistory, voltage)
         addToHistory(_batteryLevelHistory, chargeLevel.toFloat())
 
-        // Track for history logging
-        sessionTempSamples.add(tempCelsius)
+        sessionRecorder.addSample(_batteryState.value.currentUsageMa, tempCelsius)
     }
 
     private fun calculateTimeEstimates() {
