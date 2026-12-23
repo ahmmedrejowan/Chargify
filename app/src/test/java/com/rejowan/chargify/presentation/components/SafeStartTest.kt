@@ -18,7 +18,10 @@ class SafeStartTest {
         val context = mockk<Context>()
         val intent = mockk<Intent>()
         val toast = mockk<Toast>(relaxed = true)
-        every { context.startActivity(intent) } throws mockk<ActivityNotFoundException>(relaxed = true)
+        // A relaxed mock invents a new cause for every cause, and a failing test then never ends.
+        val missing = mockk<ActivityNotFoundException>(relaxed = true)
+        every { missing.cause } returns null
+        every { context.startActivity(intent) } throws missing
         mockkStatic(Toast::class)
         try {
             every { Toast.makeText(context, any<Int>(), any()) } returns toast
