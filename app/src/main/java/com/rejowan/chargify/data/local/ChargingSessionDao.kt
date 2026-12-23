@@ -26,7 +26,7 @@ interface ChargingSessionDao {
 
     @Transaction
     suspend fun insertOnce(session: ChargingSession) {
-        if (countStartingAt(session.startTime) == 0) insert(session)
+        insert(session)
     }
 
     @Query("DELETE FROM charging_sessions")

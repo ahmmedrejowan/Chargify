@@ -182,7 +182,7 @@ class AppUsageRepository(private val context: Context) {
                 foregroundTimeMs = stats.totalTimeInForeground
             )
         } catch (e: PackageManager.NameNotFoundException) {
-            unnamedApp(stats.packageName, stats.totalTimeInForeground, stats.lastTimeUsed)
+            null
         }
     }
 
@@ -205,7 +205,7 @@ class AppUsageRepository(private val context: Context) {
                 foregroundTimeMs = totalTime
             )
         } catch (e: PackageManager.NameNotFoundException) {
-            unnamedApp(packageName, totalTime, lastUsed)
+            null
         }
     }
 

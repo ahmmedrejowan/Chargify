@@ -28,11 +28,16 @@ class ChargingSessionRecorderTest {
         minutes(30)
 
         val first = recorder.onPowerState(false, 60, 30f, "Battery")
-        val second = recorder.onPowerState(false, 60, 30f, "Battery")
+        val unplugged = time
+        // The second to notice can be minutes behind.
+        minutes(5)
+        val second = recorder.onPowerState(false, 58, 30f, "Battery")
 
         assertEquals(20 to 60, first!!.startLevel to first.endLevel)
         assertEquals(true, first.isCharging)
         assertNull(second)
+        minutes(30)
+        assertEquals(unplugged, recorder.onPowerState(true, 40, 30f, "AC")!!.startTime)
     }
 
     @Test

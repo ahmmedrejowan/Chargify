@@ -24,7 +24,7 @@ class ChargingSessionRecorder(
         powerSource: String
     ): ChargingSession? {
         val startTime = prefs.getLong(KEY_START_TIME, 0L)
-        if (startTime > 0 && prefs.getBoolean(KEY_IS_CHARGING, false) == isCharging) return null
+        
 
         val startLevel = prefs.getInt(KEY_START_LEVEL, -1)
         val samples = prefs.getInt(KEY_SAMPLE_COUNT, 0)
@@ -62,7 +62,7 @@ class ChargingSessionRecorder(
         val fits = prefs.getLong(KEY_START_TIME, 0L) > 0 &&
             prefs.getBoolean(KEY_IS_CHARGING, false) == isCharging &&
             // A weak charger can lose a little while plugged in, and a reading can bounce.
-            if (isCharging) level >= startLevel - LEVEL_SLACK else level <= startLevel + LEVEL_SLACK
+            if (isCharging) level >= startLevel else level <= startLevel
         if (!fits) startOver(isCharging, level, powerSource)
     }
 
